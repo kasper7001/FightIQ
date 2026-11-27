@@ -881,12 +881,12 @@ def edit_bet(request, bet_id):
         )
         return redirect("predictions:bet_list")
 
-    if bet.status() != "PENDING":
+    if not bet.can_modify():
         messages.error(
             request,
-            "Settled bets cannot be edited."
+            "Bets cannot be edited once any selection has settled."
         )
-        return redirect("predictions:bet_list")
+        return redirect("predictions:bet)list")
 
     selection = bet.selections.first()
 
@@ -956,10 +956,10 @@ def delete_bet(request, bet_id):
         user=request.user,
     )
 
-    if bet.status() != "PENDING":
+    if not bet.can_modify():
         messages.error(
             request,
-            "Settled bets cannot be deleted."
+            "Bets cannot be deleted once any selection has settled."
         )
         return redirect("predictions:bet_list")
 

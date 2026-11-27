@@ -431,6 +431,13 @@ class Bet(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.get_bet_type_display()} - {self.placed_at.date()}"
 
+    def can_modify(self):
+        selections = list(self.selections.all())
+
+        return bool(selections) and all(
+            selection.outcome == "PENDING"
+            for selection in selections
+        )
 
 class BetSelection(models.Model):
     MARKET_CHOICES = [
