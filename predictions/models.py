@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from django.db import models
 from django.conf import settings
@@ -377,18 +377,28 @@ class Bet(models.Model):
     class Meta:
         ordering = ["-placed_at", "-id"]
 
-    def combined_odds(self):
-        odds = Decimal("1.00")
+    def combined_odds(self, *, rounded=True):
 
-        selections = self.selections.exclude(outcome="VOID")
+        selections = list(
+            self.selections.exclude(outcome="VOID")
+        )
 
-        if not selections.exists():
+        if not selections:
             return None
 
-        for selection in selections:
-            odds *= selection.odds
+        with localcontext() as context:
 
-        return odds.quantize(Decimal("0.01"))
+            context.prec = 100
+
+            odds = Decimal("1.00")
+
+            for selection in selections:
+                odds *= selection.odds
+
+            if rounded:
+                return odds.quantize(Decimal("0.01"))
+
+            return odds
 
     def status(self):
         selections = list(self.selections.all())
@@ -419,14 +429,18 @@ class Bet(models.Model):
         if status == "LOST":
             return -self.stake_units
 
-        odds = self.combined_odds()
+        odds = self.combined_odds(rounded=False)
 
         if odds is None:
             return None
 
-        return (
-            self.stake_units * (odds - Decimal("1.00"))
-        ).quantize(Decimal("0.01"))
+        with localcontext() as context:
+
+            context.prec = 100
+
+            return (
+                self.stake_units * (odds - Decimal("1.00"))
+            ).quantize(Decimal("0.01"))
 
     def __str__(self):
         return f"{self.user.username} - {self.get_bet_type_display()} - {self.placed_at.date()}"

@@ -58,6 +58,11 @@ urlpatterns = [
         name="add_bet",
     ),
     path(
+        "bets/add-accumulator/",
+        views.add_accumulator,
+        name="add_accumulator",
+    ),
+    path(
         "fights/<int:fight_id>/prediction/",
         views.manage_prediction,
         name="manage_prediction",

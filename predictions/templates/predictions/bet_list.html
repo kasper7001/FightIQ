@@ -15,7 +15,14 @@
         class="button"
         href="{% url 'predictions:add_bet' %}"
     >
-        + Add Bet
+        + Add Single
+    </a>
+
+    <a
+        class="button"
+        href="{% url 'predictions:add_accumulator' %}"
+    >
+        + Add Accumulator
     </a>
 </div>
 
@@ -128,12 +135,16 @@
         {% if bet.can_modify %}
 
             <p>
-                <a
-                    class="button"
-                    href="{% url 'predictions:edit_bet' bet.id %}"
-                >
-                    Edit Bet
-                </a>
+                {% if bet.bet_type == "SINGLE" %}
+
+                    <a
+                        class="button"
+                        href="{% url 'predictions:edit_bet' bet.id %}"
+                    >
+                        Edit Bet
+                    </a>
+                    
+                {% endif %}
 
                 <a
                     href="{% url 'predictions:delete_bet' bet.id %}"

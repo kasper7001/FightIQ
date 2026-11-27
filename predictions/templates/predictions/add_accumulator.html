@@ -1,0 +1,102 @@
+{% extends "predictions/base.html" %}
+{% load static %}
+
+{% block content %}
+
+<a href="{% url 'predictions:bet_list' %}">
+    &larr; Back to bets
+</a>
+
+<div class="card">
+
+    <h2>Add Accumulator</h2>
+
+    <p class="muted">
+        Combine selections from different fights
+        into a single bet.
+    </p>
+
+    <form method="post">
+
+        {% csrf_token %}
+
+        <h3>Bet Details</h3>
+
+        {{ bet_form.as_p }}
+
+        <h3>Selections</h3>
+
+        {{ formset.management_form }}
+        {{ formset.non_form_errors }}
+
+        <div id="accumulator-selections">
+
+            {% for form in formset %}
+
+                <div class="card accumulator-leg">
+
+                    <h3>
+                        Selection {{ forloop.counter }}
+                    </h3>
+
+                    {{ form.non_field_errors }}
+
+                    <p>
+                        {{ form.fight.label_tag }}
+                        {{ form.fight }}
+                        {{ form.fight.errors }}
+                    </p>
+
+                    <p>
+                        {{ form.market.label_tag }}
+                        {{ form.market }}
+                        {{ form.market.errors }}
+                    </p>
+
+                    <div class="fighter-field">
+                        <p>
+                            {{ form.fighter.label_tag }}
+                            {{ form.fighter }}
+                            {{ form.fighter.errors }}
+                        </p>
+                    </div>
+
+                    <div class="method-field">
+                        <p>
+                            {{ form.method_pick.label_tag }}
+                            {{ form.method_pick }}
+                            {{ form.method_pick.errors }}
+                        </p>
+                    </div>
+
+                    <div class="distance-field">
+                        <p>
+                            {{ form.distance_pick.label_tag }}
+                            {{ form.distance_pick }}
+                            {{ form.distance_pick.errors }}
+                        </p>
+                    </div>
+
+                    <p>
+                        {{ form.odds.label_tag }}
+                        {{ form.odds }}
+                        {{ form.odds.errors }}
+                    </p>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+        <button type="submit" class="button">
+            Save Accumulator
+        </button>
+
+    </form>
+
+</div>
+
+<script src="{% static 'predictions/js/accumulator_form.js' %}"></script>
+
+{% endblock %}

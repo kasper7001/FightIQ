@@ -1,5 +1,6 @@
 from django import forms
 from decimal import Decimal
+from django.forms import BaseFormSet, formset_factory
 
 from .models import Fighter, Fight, Prediction, Result, Bet, BetSelection
 
@@ -148,10 +149,16 @@ class SingleBetSelectionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.fields["market"].choices = [
+            (value, label)
+            for value, label in BetSelection.MARKET_CHOICES
+            if value in ("MONEYLINE", "METHOD", "DISTANCE")
+        ]
+
         fight_id = None
 
-        if self.data.get("fight"):
-            fight_id = self.data.get("fight")
+        if self.data.get(self.add_prefix("fight")):
+            fight_id = self.data.get(self.add_prefix("fight"))
 
         elif self.instance and self.instance.pk:
             fight_id = self.instance.fight_id
@@ -333,3 +340,42 @@ class UserPredictionForm(forms.ModelForm):
             )
 
         return predicted_winner
+
+class BaseAccumulatorFormSet(BaseFormSet):
+
+    def clean(self):
+        super().clean()
+
+        if any(self.errors):
+            return
+
+        fight_ids = set()
+
+        for form in self.forms:
+            if not form.cleaned_data:
+                continue
+
+            fight = form.cleaned_data.get("fight")
+
+            if not fight:
+                continue
+
+            if fight.id in fight_ids:
+                raise forms.ValidationError(
+                    "An accumulator cannot contain "
+                    "multiple selections from the same fight."
+                )
+
+            fight_ids.add(fight.id)
+
+
+AccumulatorFormSet = formset_factory(
+    SingleBetSelectionForm,
+    formset=BaseAccumulatorFormSet,
+    extra=0,
+    min_num=2,
+    max_num=10,
+    validate_min=True,
+    validate_max=True,
+    absolute_max=10,
+)

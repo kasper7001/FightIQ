@@ -10,8 +10,22 @@ from django.utils import timezone
 from django.contrib import messages
 from django.db import transaction
 
-from .models import Event, Fight, Result, HistoricalPick, Prediction, Bet, BetSelection
-from .forms import BetForm, SingleBetSelectionForm, UserPredictionForm
+from .models import (
+    Event, 
+    Fight, 
+    Result, 
+    HistoricalPick, 
+    Prediction, 
+    Bet, 
+    BetSelection,
+)
+
+from .forms import (
+    BetForm, 
+    SingleBetSelectionForm, 
+    UserPredictionForm,
+    AccumulatorFormSet,
+)
 
 @login_required
 def dashboard(request):
@@ -792,6 +806,77 @@ def add_bet(request):
     )
 
 @login_required
+def add_accumulator(request):
+
+    if request.method == "POST":
+
+        bet_form = BetForm(request.POST)
+
+        formset = AccumulatorFormSet(
+            request.POST,
+            prefix="legs",
+        )
+
+        bet_valid = bet_form.is_valid()
+        selections_valid = formset.is_valid()
+
+        if bet_valid and selections_valid:
+
+            with transaction.atomic():
+
+                bet = bet_form.save(commit=False)
+
+                bet.user = request.user
+                bet.bet_type = "ACCA"
+
+                bet.save()
+
+                for form in formset.forms:
+
+                    if not form.cleaned_data:
+                        continue
+
+                    selection = form.save(commit=False)
+
+                    selection.bet = bet
+                    selection.outcome = "PENDING"
+
+                    selection = populate_single_bet_selection(
+                        selection,
+                        form.cleaned_data,
+                    )
+
+                    selection.save()
+
+            messages.success(
+                request,
+                "Your accumulator has been saved."
+            )
+
+            return redirect("predictions:bet_list")
+
+    else:
+
+        bet_form = BetForm(
+            initial={
+                "stake_units": Decimal("1.00"),
+            }
+        )
+
+        formset = AccumulatorFormSet(
+            prefix="legs",
+        )
+
+    return render(
+        request,
+        "predictions/add_accumulator.html",
+        {
+            "bet_form": bet_form,
+            "formset": formset,
+        },
+    )
+
+@login_required
 def manage_prediction(request, fight_id):
     fight = get_object_or_404(
         Fight.objects.select_related(
@@ -886,7 +971,7 @@ def edit_bet(request, bet_id):
             request,
             "Bets cannot be edited once any selection has settled."
         )
-        return redirect("predictions:bet)list")
+        return redirect("predictions:bet_list")
 
     selection = bet.selections.first()
 

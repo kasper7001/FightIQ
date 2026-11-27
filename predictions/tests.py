@@ -249,3 +249,122 @@ class AccumulatorSettlementTests(TestCase):
         self.assertTrue(
             Bet.objects.filter(pk=self.bet.id).exists()
         )
+
+    def test_create_accumulator_from_form(self):
+
+        self.client.force_login(self.user)
+
+        initial_count = Bet.objects.count()
+
+        response = self.client.post(
+            reverse("predictions:add_accumulator"),
+            {
+                "stake_units": "2.00",
+                "notes": "Automated accumulator",
+
+                "legs-TOTAL_FORMS": "2",
+                "legs-INITIAL_FORMS": "0",
+
+                "legs-0-fight": self.fight_one.id,
+                "legs-0-market": "MONEYLINE",
+                "legs-0-fighter": self.fighter_a.id,
+                "legs-0-odds": "1.80",
+
+                "legs-1-fight": self.fight_two.id,
+                "legs-1-market": "METHOD",
+                "legs-1-fighter": self.fighter_c.id,
+                "legs-1-method_pick": "SUB",
+                "legs-1-odds": "2.50",
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("predictions:bet_list"),
+        )
+
+        self.assertEqual(
+            Bet.objects.count(),
+            initial_count + 1,
+        )
+
+        bet = Bet.objects.get(
+            user=self.user,
+            notes="Automated accumulator",
+        )
+
+        self.assertEqual(bet.bet_type, "ACCA")
+        self.assertEqual(bet.selections.count(), 2)
+        self.assertEqual(
+            bet.combined_odds(),
+            Decimal("4.50"),
+        )
+
+        self.assertTrue(
+            bet.selections.filter(
+                market="METHOD",
+                method_selection="SUB",
+                selected_fighter=self.fighter_c,
+            ).exists()
+        )
+
+
+    def test_duplicate_fight_accumulator_rejected(self):
+
+        self.client.force_login(self.user)
+
+        initial_count = Bet.objects.count()
+
+        response = self.client.post(
+            reverse("predictions:add_accumulator"),
+            {
+                "stake_units": "2.00",
+
+                "legs-TOTAL_FORMS": "2",
+                "legs-INITIAL_FORMS": "0",
+
+                "legs-0-fight": self.fight_one.id,
+                "legs-0-market": "MONEYLINE",
+                "legs-0-fighter": self.fighter_a.id,
+                "legs-0-odds": "1.80",
+
+                "legs-1-fight": self.fight_one.id,
+                "legs-1-market": "MONEYLINE",
+                "legs-1-fighter": self.fighter_b.id,
+                "legs-1-odds": "2.50",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            "multiple selections from the same fight",
+        )
+
+        self.assertEqual(
+            Bet.objects.count(),
+            initial_count,
+        )
+
+
+    def test_accumulator_profit_precision(self):
+
+        self.bet.stake_units = Decimal("10.00")
+        self.bet.save()
+
+        for selection in self.bet.selections.all():
+
+            selection.odds = Decimal("1.91")
+            selection.outcome = "WON"
+            selection.save()
+
+        self.assertEqual(
+            self.bet.combined_odds(),
+            Decimal("3.65"),
+        )
+
+        self.assertEqual(
+            self.bet.profit_loss(),
+            Decimal("26.48"),
+        )
